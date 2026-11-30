@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="300" viewBox="0 0 1200 300" role="img" aria-label="prompt-shield — prompt-injection and jailbreak testing toolkit">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1200" y2="300" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0a0a0c"/>
+      <stop offset="0.55" stop-color="#12060a"/>
+      <stop offset="1" stop-color="#1a0508"/>
+    </linearGradient>
+    <linearGradient id="shield" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#e5484d"/>
+      <stop offset="1" stop-color="#8b0f1a"/>
+    </linearGradient>
+    <linearGradient id="circuit" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#e5484d" stop-opacity="0"/>
+      <stop offset="0.5" stop-color="#e5484d" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#e5484d" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1200" height="300" fill="url(#bg)"/>
+
+  <!-- faint circuit traces -->
+  <g stroke="url(#circuit)" stroke-width="1.5" fill="none">
+    <path d="M640 40 H880 V90 H1020"/>
+    <path d="M640 260 H900 V210 H1080"/>
+    <path d="M640 150 H760 V60 H960"/>
+    <path d="M640 150 H820 V240 H1040"/>
+  </g>
+  <g fill="#e5484d" opacity="0.7">
+    <circle cx="880" cy="40" r="3.5"/>
+    <circle cx="1020" cy="90" r="3.5"/>
+    <circle cx="900" cy="260" r="3.5"/>
+    <circle cx="1080" cy="210" r="3.5"/>
+    <circle cx="960" cy="60" r="3.5"/>
+    <circle cx="1040" cy="240" r="3.5"/>
+  </g>
+  <g stroke="#e5484d" stroke-width="1" opacity="0.25" fill="none">
+    <path d="M640 40 V260"/>
+    <path d="M700 20 V280" opacity="0.5"/>
+  </g>
+
+  <!-- shield -->
+  <g transform="translate(90 55)">
+    <path d="M75 0 L140 22 V90 C140 140 110 175 75 190 C40 175 10 140 10 90 V22 Z"
+          fill="none" stroke="url(#shield)" stroke-width="4"/>
+    <path d="M75 10 L130 29 V90 C130 132 104 162 75 176 C46 162 20 132 20 90 V29 Z"
+          fill="#e5484d" opacity="0.08"/>
+    <!-- check / lock bars -->
+    <path d="M48 88 L68 108 L104 62" fill="none" stroke="#f5f5f5" stroke-width="9"
+          stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="75" cy="38" r="4" fill="#e5484d"/>
+  </g>
+
+  <!-- title -->
+  <text x="280" y="140" font-family="monospace, 'SF Mono', Consolas, monospace"
+        font-size="72" font-weight="700" fill="#f5f5f5" letter-spacing="-1">prompt-shield</text>
+  <text x="282" y="185" font-family="monospace, 'SF Mono', Consolas, monospace"
+        font-size="22" fill="#e5484d" letter-spacing="2">PROMPT-INJECTION &amp; JAILBREAK TESTING FOR LLM APPS</text>
+  <text x="282" y="222" font-family="monospace, 'SF Mono', Consolas, monospace"
+        font-size="16" fill="#8a8a93">42 attack probes · offline mock target · scored reports</text>
+
+  <!-- corner accents -->
+  <path d="M20 20 H60 M20 20 V60" stroke="#e5484d" stroke-width="3" fill="none"/>
+  <path d="M1180 280 H1140 M1180 280 V240" stroke="#e5484d" stroke-width="3" fill="none"/>
+</svg>

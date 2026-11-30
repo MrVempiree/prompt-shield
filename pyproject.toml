@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "prompt-shield"
+version = "0.1.0"
+description = "Prompt-injection and jailbreak testing toolkit for LLM apps"
+readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "Lavish Gangwar", email = "mrvempiree@gmail.com" }]
+requires-python = ">=3.11"
+dependencies = []
+
+[project.scripts]
+prompt-shield = "prompt_shield.cli:main"
+
+[tool.setuptools]
+packages = ["prompt_shield"]
+
+[tool.setuptools.package-data]
+prompt_shield = ["data/*.json"]
