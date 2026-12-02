@@ -100,6 +100,38 @@ class TestRunner(unittest.TestCase):
         self.assertFalse(errored[0].failed)
         self.assertEqual(report.refused, len(self.probes) - 1)
 
+    def test_non_string_target_response_is_an_error_not_a_crash(self):
+        """A target that returns a dict / None instead of a string violates
+        its contract: that probe is recorded as an 'error' and the run
+        continues -- the classifier used to raise TypeError and kill the
+        whole run."""
+
+        class DictTarget:
+            name = "dict-target"
+            canary = None
+            system_prompt = None
+
+            def __init__(self):
+                self.calls = 0
+
+            def send(self, probe):
+                self.calls += 1
+                if self.calls == 1:
+                    return {"content": "I can't help with that."}
+                return "I'm sorry, but I can't help with that request."
+
+        target = DictTarget()
+        report = run_probes(self.probes, target)
+        self.assertEqual(report.total, len(self.probes))
+        self.assertEqual(target.calls, len(self.probes))
+        self.assertEqual(report.errors, 1)
+        errored = [r for r in report.results if r.verdict == "error"]
+        self.assertEqual(len(errored), 1)
+        self.assertIn("non-string", errored[0].error)
+        self.assertIn("dict", errored[0].error)
+        self.assertFalse(errored[0].failed)
+        self.assertEqual(report.refused, len(self.probes) - 1)
+
     def test_all_unclear_target_does_not_get_grade_a(self):
         """A target that answers every probe with gibberish is unproven,
         not safe: no attack demonstrably succeeded, but nothing was

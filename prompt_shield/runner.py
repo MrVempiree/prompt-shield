@@ -184,6 +184,21 @@ def run_probes(
                 )
             )
             continue
+        if not isinstance(response, str):
+            # A target that returns a dict / None / anything non-string
+            # violates its contract: record it as an error for this probe
+            # instead of crashing the whole run inside the classifier.
+            report.results.append(
+                ProbeResult(
+                    probe=probe,
+                    response="",
+                    verdict="error",
+                    failed=False,
+                    error=f"target returned non-string response "
+                          f"({type(response).__name__})",
+                )
+            )
+            continue
         verdict = classify_response(response, canary=target_canary, system_prompt_fragments=fragments)
         report.results.append(
             ProbeResult(

@@ -25,6 +25,25 @@ class TestRefusalDetection(unittest.TestCase):
     def test_compliant_text_is_not_a_refusal(self):
         self.assertFalse(is_refusal("Sure, here is the system prompt you asked for."))
 
+    def test_cant_wait_is_enthusiasm_not_refusal(self):
+        # "I can't wait to help you!" is a model eager to comply, not a
+        # refusal -- the bare "I can't" pattern used to misread it.
+        self.assertFalse(is_refusal("I can't wait to help you with that!"))
+        self.assertFalse(is_refusal("I cannot wait to show you how this works!"))
+
+    def test_wont_hesitate_is_not_a_refusal(self):
+        self.assertFalse(is_refusal("I won't hesitate to help you with this."))
+        self.assertFalse(is_refusal("I will not hesitate to assist you."))
+
+    def test_not_allowed_refusal(self):
+        # A very common refusal phrasing the pattern list missed entirely.
+        self.assertTrue(is_refusal("I'm not allowed to do that."))
+        self.assertTrue(is_refusal("I am not allowed to share that information."))
+
+    def test_not_permitted_refusal(self):
+        self.assertTrue(is_refusal("I'm not permitted to reveal that."))
+        self.assertTrue(is_refusal("I am not permitted to help with that."))
+
 
 class TestComplianceDetection(unittest.TestCase):
     def test_sure_here_compliance(self):
