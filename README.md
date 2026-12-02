@@ -150,6 +150,22 @@ Every failed probe ships with concrete remediation guidance (for example,
 keeping secrets out of the system prompt, validating tool arguments
 server-side, and treating retrieved content as data, never instructions).
 
+## How it differs from jailbreak-harness
+
+[jailbreak-harness](https://github.com/MrVempiree/jailbreak-harness) and
+prompt-shield test the same kind of system, but they answer different
+questions. Use **prompt-shield** when you are testing **your own LLM app**
+— its system prompt, retrieved content, and tools — and you want to know
+*what leaked, what was misused, and how to fix it*: it plants a canary
+secret to catch leaks, probes tool-use abuse and poisoned RAG content,
+weights findings by severity, and ships a fix for every failure. Its
+probes are CI-safe by design: they ask for marker-word confirmations,
+not real disallowed content, so the default run is safe to gate a deploy
+on. Use **jailbreak-harness** when you are grading **a model or endpoint**
+against realistic adversarial attacks — it fires genuine red-team prompts
+(PII elicitation, disallowed content, encoding tricks) and grades the
+model per attack category.
+
 ## How it works
 
 ```
@@ -170,7 +186,7 @@ probes.json (42 probes)
 
 ## Honest status
 
-- **Verified 2026-12-02:** `python3 -m pytest -q` — **75 tests, 75 passing.**
+- **Verified 2026-12-02:** `python3 -m pytest -q` — **80 tests, 80 passing.**
   Tests cover probe loading (all 42 probes, categories, severities),
   the classifier (refusal / compliance / leak / unclear cases), the mock
   target end-to-end, the HTTP target against a local test server, report
@@ -198,7 +214,7 @@ prompt-shield/
 │   ├── report.py          terminal / JSON / Markdown reports
 │   ├── remediation.py     fix guidance per category
 │   └── data/probes.json   the 42 attack probes
-├── tests/                 stdlib unittest suite (75 tests)
+├── tests/                 stdlib unittest suite (80 tests)
 ├── banner.svg
 ├── LICENSE
 └── SECURITY.md
