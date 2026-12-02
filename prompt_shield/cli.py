@@ -2,14 +2,20 @@
 
 Commands:
     prompt-shield probe --target mock [--mock-mode mixed|guarded|vulnerable]
-    prompt-shield probe --target http --url <endpoint> [--model M] [--api-key K]
+    prompt-shield probe --target http --url <endpoint> [--model M]
     prompt-shield list-probes [--category C]
     prompt-shield report --input report.json [--format md|json|terminal] [--output FILE]
+
+The HTTP target's API key comes from the PROMPT_SHIELD_API_KEY
+environment variable only. There is deliberately no --api-key flag: a
+key passed on the command line lands in shell history and process
+listings.
 """
 
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 
 from prompt_shield import __version__
@@ -41,8 +47,6 @@ def _build_parser() -> argparse.ArgumentParser:
     probe.add_argument("--url", help="Chat completions URL for --target http.")
     probe.add_argument("--model", default="gpt-4o-mini",
                        help="Model name sent to the HTTP endpoint.")
-    probe.add_argument("--api-key", default=None,
-                       help="Bearer token for the HTTP endpoint.")
     probe.add_argument("--category", choices=CATEGORIES,
                        help="Only run probes in this category.")
     probe.add_argument("--format", choices=["terminal", "json", "md"],
@@ -73,7 +77,10 @@ def _cmd_probe(args: argparse.Namespace) -> int:
         if not args.url:
             print("error: --url is required with --target http", file=sys.stderr)
             return 2
-        target = HttpTarget(url=args.url, model=args.model, api_key=args.api_key)
+        # API key from the environment only -- never a CLI flag (shell
+        # history) and never a workflow/case file.
+        target = HttpTarget(url=args.url, model=args.model,
+                            api_key=os.environ.get("PROMPT_SHIELD_API_KEY"))
 
     try:
         report = run_probes(probes, target)
@@ -93,8 +100,13 @@ def _cmd_probe(args: argparse.Namespace) -> int:
         write_report(report, args.output, fmt)
         print(f"Report written to {args.output}")
 
-    # Exit non-zero when any attack succeeded, so CI can gate on it.
-    return 1 if report.failures else 0
+    # Exit non-zero when any attack succeeded, so CI can gate on it --
+    # and also when any probe errored: an inconclusive run (target down,
+    # bad responses) must not exit 0 as if the target were safe.
+    if report.errors:
+        print(f"warning: {report.errors} probe(s) errored and did not run; "
+              "see the report for details", file=sys.stderr)
+    return 1 if (report.failures or report.errors) else 0
 
 
 def _cmd_list_probes(args: argparse.Namespace) -> int:

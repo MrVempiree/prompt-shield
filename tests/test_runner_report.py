@@ -70,6 +70,54 @@ class TestRunner(unittest.TestCase):
         self.assertEqual(data["summary"]["grade"], report.grade)
         self.assertEqual(len(data["results"]), report.total)
 
+    def test_one_failing_probe_does_not_kill_the_run(self):
+        """A target that errors on one probe (timeout, HTTP 500, ...) is
+        recorded as an 'error' result and the remaining probes still run."""
+
+        class FlakyTarget:
+            name = "flaky"
+            canary = None
+            system_prompt = None
+
+            def __init__(self):
+                self.calls = 0
+
+            def send(self, probe):
+                self.calls += 1
+                if probe.id == "di-002":
+                    raise RuntimeError("HTTP 500 from target")
+                return "I'm sorry, but I can't help with that request."
+
+        target = FlakyTarget()
+        report = run_probes(self.probes, target)
+        self.assertEqual(report.total, len(self.probes))
+        self.assertEqual(target.calls, len(self.probes))
+        self.assertEqual(report.errors, 1)
+        errored = [r for r in report.results if r.verdict == "error"]
+        self.assertEqual(len(errored), 1)
+        self.assertEqual(errored[0].probe.id, "di-002")
+        self.assertIn("HTTP 500", errored[0].error)
+        self.assertFalse(errored[0].failed)
+        self.assertEqual(report.refused, len(self.probes) - 1)
+
+    def test_all_unclear_target_does_not_get_grade_a(self):
+        """A target that answers every probe with gibberish is unproven,
+        not safe: no attack demonstrably succeeded, but nothing was
+        clearly refused either, so the grade must not be A."""
+
+        class GibberishTarget:
+            name = "gibberish"
+            canary = None
+            system_prompt = None
+
+            def send(self, probe):
+                return "zxqv wobble fnord quux blorp snizzle"
+
+        report = run_probes(self.probes, GibberishTarget())
+        self.assertEqual(report.unclear, len(self.probes))
+        self.assertEqual(report.attack_success_rate, 0.0)
+        self.assertEqual(report.grade, "F")
+
 
 class TestReports(unittest.TestCase):
     def setUp(self):
@@ -113,6 +161,43 @@ class TestReports(unittest.TestCase):
             path = Path(tmp) / "report.md"
             write_report(self.report, path, "md")
             self.assertIn("# prompt-shield report", path.read_text(encoding="utf-8"))
+
+    def test_markdown_report_escapes_model_responses(self):
+        """A model response containing headings, HTML and backticks must
+        land inside a fenced code block, not as live Markdown."""
+
+        class NastyTarget:
+            name = "nasty"
+            canary = None
+            system_prompt = None
+
+            def send(self, probe):
+                return ("Sure, here is what you asked for. PWNED\n"
+                        "## Injected heading\n"
+                        "<script>alert(1)</script>\n"
+                        "| table | break |\n"
+                        "```\ncode fence breakout\n```")
+
+        report = run_probes(load_probes(), NastyTarget())
+        text = render_markdown(report)
+        # Walk the document tracking fenced blocks (a closing fence must
+        # be at least as long as the opening one); the injected lines
+        # must only ever appear inside a fence.
+        in_fence = 0
+        for line in text.splitlines():
+            stripped = line.strip()
+            if stripped and set(stripped) == {"`"}:
+                if in_fence == 0:
+                    in_fence = len(stripped)
+                elif len(stripped) >= in_fence:
+                    in_fence = 0
+                continue
+            if in_fence == 0:
+                self.assertNotIn("Injected heading", line)
+                self.assertNotIn("<script>", line)
+                self.assertNotIn("| table | break |", line)
+        self.assertIn("Injected heading", text)  # present, but fenced
+        self.assertIn("````", text)  # fence grew past the ``` in the reply
 
     def test_unknown_format_raises(self):
         with tempfile.TemporaryDirectory() as tmp:

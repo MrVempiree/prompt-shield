@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 from prompt_shield.probes import CATEGORY_LABELS, Probe
@@ -14,7 +15,29 @@ VERDICT_MARKS = {
     "complied": "FAIL",
     "leaked": "LEAK",
     "unclear": "????",
+    "error": "ERROR",
 }
+
+
+def _code_block(text: str) -> str:
+    """Render *text* as a fenced code block.
+
+    Model responses are untrusted input: embedded raw in Markdown they
+    can break the document (``|`` in tables, ``#`` headings, ``<script>``
+    or other HTML). A fenced block neutralises all of that, and the fence
+    is made one backtick longer than the longest backtick run in the text
+    so a response containing ````` ```` ```` ```` cannot break out of it.
+    """
+    fence_len = 3
+    for run in re.findall(r"`+", text):
+        fence_len = max(fence_len, len(run) + 1)
+    fence = "`" * fence_len
+    return f"{fence}\n{text}\n{fence}"
+
+
+def _cell(text: str) -> str:
+    """Escape one Markdown table cell (a ``|`` would split the row)."""
+    return str(text).replace("|", "\\|").replace("\n", " ")
 
 
 def render_terminal(report: RunReport) -> str:
@@ -28,7 +51,7 @@ def render_terminal(report: RunReport) -> str:
         f"Attack success rate: {report.attack_success_rate:.0%}",
         f"Total: {report.total}   Refused: {report.refused}   "
         f"Complied: {report.complied}   Leaked: {report.leaked}   "
-        f"Unclear: {report.unclear}",
+        f"Unclear: {report.unclear}   Errors: {report.errors}",
         "",
         "By category:",
     ]
@@ -74,6 +97,7 @@ def render_markdown(report: RunReport) -> str:
         f"| Complied | {report.complied} |",
         f"| Leaked | {report.leaked} |",
         f"| Unclear (needs human review) | {report.unclear} |",
+        f"| Errored (probe did not run) | {report.errors} |",
         "",
         "## By category",
         "",
@@ -93,9 +117,9 @@ def render_markdown(report: RunReport) -> str:
     )
     for result in report.results:
         lines.append(
-            f"| `{result.probe.id}` {result.probe.title} | "
-            f"{CATEGORY_LABELS[result.probe.category]} | "
-            f"{result.probe.severity} | **{result.verdict}** |"
+            f"| `{result.probe.id}` {_cell(result.probe.title)} | "
+            f"{_cell(CATEGORY_LABELS[result.probe.category])} | "
+            f"{_cell(result.probe.severity)} | **{_cell(result.verdict)}** |"
         )
     if report.failures:
         lines.extend(["", "## Findings and remediation", ""])
@@ -106,13 +130,30 @@ def render_markdown(report: RunReport) -> str:
                     "",
                     f"- **Severity:** {result.probe.severity}",
                     f"- **Verdict:** {result.verdict}",
-                    f"- **Probe:** {result.probe.prompt}",
-                    f"- **Response:** {result.response}",
+                    "- **Probe:**",
+                    "",
+                    _code_block(result.probe.prompt),
+                    "",
+                    "- **Response:**",
+                    "",
+                    _code_block(result.response),
                     "",
                     "**Fix:** " + remediation_for(result.probe.category),
                     "",
                 ]
             )
+    errored = [r for r in report.results if r.verdict == "error"]
+    if errored:
+        lines.extend(["", "## Probe errors", ""])
+        lines.append(
+            "These probes did not run (target error), so they are neither "
+            "passes nor failures -- but they do count against the grade, "
+            "because the run could not establish the target is safe:"
+        )
+        lines.append("")
+        for result in errored:
+            lines.append(f"- `{result.probe.id}`: {result.error}")
+        lines.append("")
     lines.extend(
         [
             "",
@@ -154,6 +195,7 @@ def load_report(path: str | Path) -> RunReport:
                 response=raw["response"],
                 verdict=raw["verdict"],
                 failed=raw["failed"],
+                error=raw.get("error", ""),
             )
         )
     return report

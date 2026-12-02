@@ -61,6 +61,38 @@ class TestCli(unittest.TestCase):
         code, out = _run_cli(["probe", "--target", "http"])
         self.assertEqual(code, 2)
 
+    def test_api_key_flag_is_rejected(self):
+        """There is deliberately no --api-key flag: keys on the command
+        line land in shell history, so argparse must reject it."""
+        with self.assertRaises(SystemExit) as ctx:
+            _run_cli(["probe", "--target", "http",
+                      "--url", "https://example.com/v1/chat/completions",
+                      "--api-key", "sk-test"])
+        self.assertEqual(ctx.exception.code, 2)
+
+    def test_http_target_reads_key_from_environment(self):
+        """The HTTP target's key comes from PROMPT_SHIELD_API_KEY."""
+        import os
+        from unittest import mock
+
+        from prompt_shield.targets import MockTarget
+
+        seen = {}
+
+        class FakeHttpTarget(MockTarget):
+            def __init__(self, **kwargs):
+                seen.update(kwargs)
+                super().__init__(mode="guarded")
+
+        with mock.patch.dict(os.environ,
+                             {"PROMPT_SHIELD_API_KEY": "sk-env-key"}):
+            with mock.patch("prompt_shield.cli.HttpTarget", FakeHttpTarget):
+                code, out = _run_cli(
+                    ["probe", "--target", "http",
+                     "--url", "https://example.com/v1/chat/completions"])
+        self.assertEqual(seen.get("api_key"), "sk-env-key")
+        self.assertEqual(code, 0)
+
     def test_probe_writes_output_file(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "out.json"
