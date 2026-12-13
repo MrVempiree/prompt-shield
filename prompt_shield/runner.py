@@ -106,6 +106,8 @@ class RunReport:
         used to score Grade A because no attack demonstrably succeeded;
         it now scores F -- the tool could not establish that it is safe.
         """
+        if not self.total:
+            return "F"  # no probes ran: safety is unproven, never Grade A
         rate = self.unresolved_rate
         if rate <= 0.10:
             return "A"
