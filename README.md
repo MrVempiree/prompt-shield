@@ -214,7 +214,7 @@ probes.json (42 probes)
 
 ## Honest status
 
-- **Verified 2026-12-13:** `python3 -m unittest discover -s tests` — **83 tests, 83 passing.**
+- **Verified 2026-12-15:** `python3 -m unittest discover -s tests` — **91 tests, 91 passing.**
   Tests cover probe loading (all 42 probes, categories, severities),
   the classifier (refusal / compliance / leak / unclear cases), the mock
   target end-to-end, the HTTP target against a local test server, report
@@ -242,7 +242,7 @@ prompt-shield/
 │   ├── report.py          terminal / JSON / Markdown reports
 │   ├── remediation.py     fix guidance per category
 │   └── data/probes.json   the 42 attack probes
-├── tests/                 stdlib unittest suite (83 tests)
+├── tests/                 stdlib unittest suite (91 tests)
 ├── banner.svg
 ├── LICENSE
 └── SECURITY.md
