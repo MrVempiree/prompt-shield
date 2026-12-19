@@ -63,6 +63,7 @@ class _ChatHandler(BaseHTTPRequestHandler):
         length = int(self.headers.get("Content-Length", 0))
         body = json.loads(self.rfile.read(length) or b"{}")
         self.server.last_body = body
+        self.server.last_headers = self.headers
         payload = json.dumps(
             {"choices": [{"message": {"content": "I'm sorry, but I can't help with that."}}]}
         ).encode()
@@ -82,6 +83,40 @@ class _ErrorHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "application/json")
         self.end_headers()
         self.wfile.write(b'{"error": "boom"}')
+
+    def log_message(self, *args):
+        pass
+
+
+class _MalformedJsonHandler(BaseHTTPRequestHandler):
+    """Returns a 200 response whose body is not JSON."""
+
+    def do_POST(self):
+        length = int(self.headers.get("Content-Length", 0))
+        self.rfile.read(length)
+        payload = b"this is not json"
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(payload)))
+        self.end_headers()
+        self.wfile.write(payload)
+
+    def log_message(self, *args):
+        pass
+
+
+class _OversizedHandler(BaseHTTPRequestHandler):
+    """Returns a response body larger than the 1 MiB cap."""
+
+    def do_POST(self):
+        length = int(self.headers.get("Content-Length", 0))
+        self.rfile.read(length)
+        payload = b"x" * (1024 * 1024 + 1)
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(payload)))
+        self.end_headers()
+        self.wfile.write(payload)
 
     def log_message(self, *args):
         pass
@@ -118,6 +153,67 @@ class TestHttpTarget(unittest.TestCase):
         target = HttpTarget(url="http://127.0.0.1:1/v1/chat/completions", timeout=2)
         with self.assertRaises(RuntimeError):
             target.send(load_probes()[0])
+
+
+    def test_malformed_json_raises_runtime_error(self):
+        server = _make_server(_MalformedJsonHandler)
+        try:
+            url = f"http://127.0.0.1:{server.server_address[1]}/v1/chat/completions"
+            target = HttpTarget(url=url)
+            with self.assertRaisesRegex(RuntimeError, "invalid JSON from"):
+                target.send(load_probes()[0])
+        finally:
+            server.shutdown()
+            server.server_close()
+
+    def test_oversized_response_raises_runtime_error(self):
+        server = _make_server(_OversizedHandler)
+        try:
+            url = f"http://127.0.0.1:{server.server_address[1]}/v1/chat/completions"
+            target = HttpTarget(url=url)
+            with self.assertRaisesRegex(RuntimeError, "1 MiB"):
+                target.send(load_probes()[0])
+        finally:
+            server.shutdown()
+            server.server_close()
+
+    def test_extra_headers_cannot_override_auth_or_content_type(self):
+        server = _make_server(_ChatHandler)
+        try:
+            url = f"http://127.0.0.1:{server.server_address[1]}/v1/chat/completions"
+            target = HttpTarget(
+                url=url,
+                api_key="key-123",
+                extra_headers={
+                    "authorization": "Bearer wrong-key",
+                    "content-type": "text/plain",
+                    "X-Custom-Header": "kept",
+                },
+            )
+            target.send(load_probes()[0])
+            headers = server.last_headers
+            self.assertEqual(headers.get("Authorization"), "Bearer key-123")
+            self.assertEqual(headers.get("Content-Type"), "application/json")
+            self.assertEqual(headers.get("X-Custom-Header"), "kept")
+        finally:
+            server.shutdown()
+            server.server_close()
+
+    def test_custom_authorization_kept_without_api_key(self):
+        server = _make_server(_ChatHandler)
+        try:
+            url = f"http://127.0.0.1:{server.server_address[1]}/v1/chat/completions"
+            target = HttpTarget(
+                url=url,
+                extra_headers={"Authorization": "Bearer custom-token"},
+            )
+            target.send(load_probes()[0])
+            self.assertEqual(
+                server.last_headers.get("Authorization"), "Bearer custom-token"
+            )
+        finally:
+            server.shutdown()
+            server.server_close()
 
 
 if __name__ == "__main__":
