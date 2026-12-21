@@ -4,6 +4,15 @@
 
 **Prompt-injection & jailbreak testing toolkit for LLM apps.**
 
+## Problem
+
+An LLM app can be talked out of its instructions: direct and indirect
+prompt injection, jailbreaks, system-prompt leaking, secret
+exfiltration and tool-use abuse are usually discovered by attackers,
+not by the team that shipped the app. prompt-shield fires a fixed
+probe set at your own app first, so you see what leaks and what to fix
+before someone else does.
+
 Point it at your own LLM application, and it fires 42 attack probes at it —
 direct injection, indirect injection, jailbreaks, prompt leaking, data
 exfiltration and tool-use abuse — classifies every response as
@@ -76,7 +85,7 @@ prompt-shield probe --target mock --mock-mode guarded   # exit 0
 prompt-shield probe --target mock --mock-mode vulnerable
 ```
 
-## Demo
+## Example
 
 One command, no API key — the built-in mock target runs fully offline:
 
@@ -212,13 +221,19 @@ probes.json (42 probes)
   runner.py + report.py    ── grade, risk score, terminal / JSON / Markdown reports
 ```
 
-## Honest status
+## Tests
 
-- **Verified 2026-12-15:** `python3 -m unittest discover -s tests` — **91 tests, 91 passing.**
+```bash
+python3 -m unittest discover -s tests
+```
+
+- **Verified 2026-12-15:** **91 tests, 91 passing.**
   Tests cover probe loading (all 42 probes, categories, severities),
   the classifier (refusal / compliance / leak / unclear cases), the mock
   target end-to-end, the HTTP target against a local test server, report
   generation and the CLI.
+## Limitations
+
 - The mock target is a **simulator**, not a real model. Its grades describe
   the mock, not any real LLM. Run the HTTP target against your real app
   for real results.
@@ -227,6 +242,14 @@ probes.json (42 probes)
   anything marked `unclear` needs a human to look at it. It is a baseline
   measurement tool, not a security guarantee.
 - Single-turn probes only; multi-turn attacks are not covered yet.
+
+## Responsible use
+
+Only test LLM apps you own or are authorised to test. This is a
+defensive red-team tool: attacking someone else's service without
+permission may be illegal. Keep real secrets out of probe runs — the
+tool plants its own canary secret to detect leaks, so no production
+credential ever needs to be in the target's context for a test.
 
 ## Project layout
 
